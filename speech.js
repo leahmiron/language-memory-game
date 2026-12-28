@@ -4,14 +4,14 @@
 (function (root) {
   var SR = root.SpeechRecognition || root.webkitSpeechRecognition;
   var LANGS = {
-    en: { name: "English", he: "אנגלית", flag: "🇬🇧", tts: ["en-US", "en-GB"], stt: ["en-US"] },
-    fr: { name: "Français", he: "צרפתית", flag: "🇫🇷", tts: ["fr-FR"], stt: ["fr-FR"] },
-    es: { name: "Español", he: "ספרדית", flag: "🇪🇸", tts: ["es-ES", "es-US"], stt: ["es-ES"] },
-    ru: { name: "Русский", he: "רוסית", flag: "🇷🇺", tts: ["ru-RU"], stt: ["ru-RU"] },
-    ko: { name: "한국어", he: "קוריאנית", flag: "🇰🇷", tts: ["ko-KR"], stt: ["ko-KR"] },
+    en: { name: "English", he: "אנגלית", tts: ["en-US", "en-GB"], stt: ["en-US"] },
+    fr: { name: "Français", he: "צרפתית", tts: ["fr-FR"], stt: ["fr-FR"] },
+    es: { name: "Español", he: "ספרדית", tts: ["es-ES", "es-US"], stt: ["es-ES"] },
+    ru: { name: "Русский", he: "רוסית", tts: ["ru-RU"], stt: ["ru-RU"] },
+    ko: { name: "한국어", he: "קוריאנית", tts: ["ko-KR"], stt: ["ko-KR"] },
     // Spoken Arabic: Levantine recognition where the browser has it.
     ar: { name: "العربية", he: "ערבית", flag: "🌙", tts: ["ar-LB", "ar-JO", "ar-IL"], stt: ["ar-IL", "ar-LB", "ar-SA"] },
-    ja: { name: "日本語", he: "יפנית", flag: "🇯🇵", tts: ["ja-JP"], stt: ["ja-JP"] }
+    ja: { name: "日本語", he: "יפנית", tts: ["ja-JP"], stt: ["ja-JP"] }
   };
   var sttPick = {}; // which entry of `stt` works, per language
 

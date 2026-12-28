@@ -130,7 +130,9 @@ const tests = {
       assert.ok(await page.evaluate(() => document.documentElement.scrollHeight <= innerHeight + 1), `scrolls: level ${l} topic ${t}`);
       await page.click("#back");
     }
-    await page.click("#openCheck"); await shot(page, "check");
+    await page.click("#openCheck"); await page.waitForFunction(() => [...document.images].every((i) => i.complete && i.naturalWidth > 0)); await shot(page, "check");
+    assert.deepEqual([await page.locator("#langs img").count(), await page.locator("#checkList img").count()], [6, 6]);
+    assert.doesNotMatch(await page.textContent("body"), /[\u{1F1E6}-\u{1F1FF}]/u, "a flag emoji, which Windows shows as letters");
     const phone = await open({ width: 390, height: 760 }, { lang: "ru", level: 2 });
     await shot(phone, "phone-setup"); await phone.click("#start"); await shot(phone, "phone-board");
     assert.ok(await phone.evaluate(() => document.documentElement.scrollWidth <= innerWidth));

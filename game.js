@@ -27,6 +27,14 @@
     if (content != null) n.textContent = content;
     return n;
   }
+  // Windows shows flag emoji as letters, so the flags are pictures.
+  function flag(k) {
+    if (LANGS[k].flag) return LANGS[k].flag;
+    var i = el("img", "flag");
+    i.src = "flags/" + k + ".svg";
+    i.alt = "";
+    return i;
+  }
   function wordEl(w) {
     var n = el("div", "word", text(w));
     n.lang = saved.lang;
@@ -44,7 +52,7 @@
     items.forEach(function (it) {
       var b = el("button", "pick");
       b.type = "button";
-      b.appendChild(el("span", "f", it.icon));
+      b.appendChild(el("span", "f")).append(it.icon);
       if (it.label) b.appendChild(document.createTextNode(it.label));
       if (it.title) { b.title = it.title; b.setAttribute("aria-label", it.title); }
       b.setAttribute("aria-pressed", saved[key] === it.value);
@@ -63,7 +71,7 @@
     $("optRomajiRow").hidden = saved.lang !== "ja";
   }
   picker($("players"), PLAYERS.map(function (p, i) { return { icon: p, value: i, title: "שחקן " + (i + 1) }; }), "player");
-  picker($("langs"), Object.keys(LANGS).map(function (k) { return { icon: LANGS[k].flag, label: LANGS[k].name, value: k, title: LANGS[k].he }; }), "lang", function () {
+  picker($("langs"), Object.keys(LANGS).map(function (k) { return { icon: flag(k), label: LANGS[k].name, value: k, title: LANGS[k].he }; }), "lang", function () {
     voiceNote();
     Speech.say(text(WORDS[0]), saved.lang);
   });
@@ -330,7 +338,7 @@
     Object.keys(LANGS).forEach(function (k) {
       var w = WORDS[Math.floor(Math.random() * 10)], row = el("div", "checkRow"), out = el("span", "out");
       var v = Speech.voiceFor(k);
-      row.appendChild(el("span", "name", LANGS[k].flag + " " + LANGS[k].he));
+      row.appendChild(el("span", "name")).append(flag(k), " " + LANGS[k].he);
       var play = el("button", "small", "🔊 " + w.emoji), talk = el("button", "small", "🎤");
       talk.setAttribute("aria-label", "בדיקת מיקרופון ב" + LANGS[k].he);
       play.onclick = function () { Speech.say(w.forms[k][0], k); };

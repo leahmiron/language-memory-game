@@ -10,6 +10,9 @@ Plain HTML and JavaScript, with no build step. Open `index.html` through a web s
 | `match.js` | Decides whether what the microphone heard counts as the word. |
 | `speech.js` | Reading aloud and listening, never both at once. |
 | `game.js`, `style.css`, `index.html` | The screens. |
+| `flags/` | One picture per language, because Windows shows flag emoji as letters. |
+
+After changing a script or `style.css`, raise the `?v=` number in `index.html`, so that a browser never mixes old and new files. Every push to `main` updates the site.
 
 Tests: `node --test test/*.test.mjs` for the words and matching, `node test/browser.mjs` for a full game in a browser with a pretend microphone (needs Playwright).
 
