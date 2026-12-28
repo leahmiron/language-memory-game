@@ -6,8 +6,11 @@
 
 Needs node (to read words.js) and ffmpeg. The voice is F3 of Supertonic 3, which is
 downloaded once (400 MB). Each take of a word sounds a little different, so if one is
-not clear, try another number. Some Arabic words were recorded with another voice that
-knows Levantine Arabic (OmniVoice); see the README.
+not clear, try another number.
+
+say.json has the words that the voice reads wrongly as they are on the card: Russian with
+the stress marked, Arabic with all its vowels, and a few words spelled as they sound.
+Add every new Russian word of more than one syllable, and every new Arabic word.
 """
 import json
 import re
@@ -27,15 +30,18 @@ def words():
     return json.loads(subprocess.run(["node", "-e", code], cwd=ROOT, capture_output=True, check=True).stdout)
 
 
-STRESS = {"coat": "пальто\u0301"}  # Russian words that the voice stresses wrongly without a mark
+SAY = json.loads((ROOT / "tools" / "say.json").read_text(encoding="utf-8"))
 
 
 def written(word, lang):
-    """The text to read. Kanji give a Japanese word its melody: rain and candy are both あめ."""
+    """The text to read: what say.json has for the word, or else what is on the card."""
     forms = word["forms"][lang]
+    if word["id"] in SAY.get(lang, {}):
+        return SAY[lang][word["id"]]
+    # Kanji give a Japanese word its melody: rain and candy are both あめ.
     if lang == "ja" and re.fullmatch("[\u3041-\u309f]+", forms[0]):
         return next((f for f in forms[1:2] if re.search("[\u4e00-\u9fff]", f)), forms[0])
-    return STRESS.get(word["id"], forms[0]) if lang == "ru" else forms[0]
+    return forms[0]
 
 
 def finish(sound, rate):
