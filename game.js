@@ -330,7 +330,7 @@
       list.appendChild(el("h2", "", TOPICS[t][0] + " " + TOPICS[t][1]));
       var row = el("div", "row");
       WORDS.filter(function (w) { return w.topic === t; }).forEach(function (w) {
-        var ok = peek(w).ok, b = el("button", "tile" + (ok ? "" : " new"));
+        var ok = peek(w).ok, b = el("button", "tile" + (ok ? "" : " new") + (t === "colors" ? " color" : ""));
         if (ok) learned++;
         b.appendChild(el("span", "f", w.emoji));
         b.appendChild(wordEl(w));

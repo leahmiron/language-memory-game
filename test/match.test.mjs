@@ -43,6 +43,8 @@ test("close pronunciation passes, the old mix-ups do not", () => {
   assert.equal(judge(["hoarse", "horse"], "horse"), "exact");
   assert.equal(judge("une pomme", "apple", "fr"), "exact");
   assert.equal(judge("الكلب", "dog", "ar"), "exact");
+  assert.equal(judge("المي", "water", "ar"), "exact");
+  assert.equal(judge("معلقة", "spoon", "ar"), "exact");
   assert.equal(judge("犬です", "dog", "ja"), "exact");
   assert.equal(judge("いぬです", "dog", "ja"), "exact");
   assert.equal(judge("猫", "cat", "ja"), "exact");

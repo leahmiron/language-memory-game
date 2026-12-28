@@ -55,6 +55,7 @@ button:focus-visible,input:focus-visible{outline:4px solid var(--accent);outline
 .tile{width:96px;display:flex;flex-direction:column;align-items:center;font-size:.8rem;position:relative}
 .tile .f{font-size:2rem;line-height:1.2}
 .tile.new .f{filter:grayscale(1);opacity:.35}
+.tile.new.color .f{filter:none}
 .tile .star{position:absolute;top:2px;inset-inline-end:4px}
 .checkRow{display:flex;flex-wrap:wrap;align-items:center;gap:10px;background:var(--card);border:2px solid var(--line);border-radius:14px;padding:10px 14px;margin:8px auto;max-width:760px;text-align:start}
 .checkRow .name{min-width:108px;font-weight:700}

@@ -141,7 +141,7 @@
         add(raw);
         var bare = ENDINGS[lang] ? raw.replace(ENDINGS[lang], "") : raw;
         if (bare !== raw) add(bare);
-        if (lang === "ar" && raw.length > 4 && raw.indexOf("ال") === 0) add(raw.slice(2));
+        if (lang === "ar" && raw.length > 3 && raw.indexOf("ال") === 0) add(raw.slice(2));
       }
     }
     return out;
