@@ -9,12 +9,15 @@ Plain HTML and JavaScript, with no build step. Open `index.html` through a web s
 | `words.js` | The 150 words. Add a word by adding a line; the format is at the top of the file. |
 | `match.js` | Decides whether what the microphone heard counts as the word. Japanese and Korean are compared by sound. |
 | `ja-readings.js` | How common Japanese words with kanji are read. Made by `tools/ja-readings.py`; a new word in `words.js` does not need it. |
-| `speech.js` | Reading aloud and listening, never both at once. It also picks the voice: on a Chromebook the Android voices come after the others, because they may start very late or not at all, and a voice that stays silent gives its turn to the next one. |
+| `speech.js` | Reading aloud and listening, never both at once. It also picks the voice: a good voice of the device, then our recordings, then the Android voices of a Chromebook, which may start very late or not at all. A voice that stays silent gives its turn to the next one. |
+| `voice/` | A recording of every word in every language, `voice/<language>/<word>.mp3`. Record a new word with `tools/record.py`. |
 | `game.js`, `style.css`, `index.html` | The screens. |
 | `flags/` | One picture per language, because Windows shows flag emoji as letters. |
 
 After changing a script or `style.css`, raise the `?v=` number in `index.html`, so that a browser never mixes old and new files. Every push to `main` updates the site.
 
 Tests: `node --test test/*.test.mjs` for the words and matching, `node test/browser.mjs` for a full game in a browser with a pretend microphone (needs Playwright).
+
+The recordings are computer voices, not people. Most are the voice F3 of [Supertonic 3](https://huggingface.co/Supertone/supertonic-3) (OpenRAIL-M). Some Arabic, French and Japanese words, where it was not clear, are an invented voice of [OmniVoice](https://huggingface.co/k2-fsa/OmniVoice) (CC BY-NC 4.0, so not for commercial use). They were checked with speech recognition, not by native speakers.
 
 Progress is saved only in the browser on the child's device. Chrome sends the speech to Google to recognise it.

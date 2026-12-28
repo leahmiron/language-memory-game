@@ -29,6 +29,20 @@ function fake() {
     }
   };
   Object.defineProperty(window, "speechSynthesis", { value: synth });
+  // The recordings are pretended too, except in a page with REAL set. NOFILES makes them fail.
+  const play = HTMLMediaElement.prototype.play, pause = HTMLMediaElement.prototype.pause;
+  let playing = 0;
+  HTMLMediaElement.prototype.play = function () {
+    if (window.REAL) return play.call(this);
+    const name = this.src.split("/voice/")[1];
+    if (window.VOICES) log.push("try " + name);
+    if (window.NOFILES) return Promise.reject(new Error("no file"));
+    if (live) log.push("OVERLAP: spoke while listening");
+    talking = true; log.push("say " + name);
+    playing = setTimeout(() => { this.onplaying(); playing = setTimeout(() => { playing = 0; talking = false; this.onended(); }, 500); }, 10);
+    return Promise.resolve();
+  };
+  HTMLMediaElement.prototype.pause = function () { if (playing) { clearTimeout(playing); playing = 0; talking = false; } pause.call(this); };
   window.SpeechSynthesisUtterance = function (text) { this.text = text; };
   window.SpeechRecognition = window.webkitSpeechRecognition = function () {
     this.start = () => {
@@ -157,28 +171,38 @@ const tests = {
     // The voice of ChromeOS comes before the Android one, so nobody waits.
     await page.locator("#langs button").nth(0).click(); await page.waitForFunction(() => LOG.includes("say dog"), null, { timeout: 1000 });
     assert.deepEqual(await tries(), ["Chrome OS US English 8"]);
-    // The check screen goes on to the voice that works, and the next word uses it at once.
-    await page.click("#openCheck"); await page.locator(".checkRow button").nth(2).click();
-    await page.waitForFunction(() => document.querySelectorAll(".checkRow .out")[1].textContent.startsWith("🔊 Android fr-fr-x-fra-network"), null, { timeout: 9000 });
-    assert.deepEqual(await tries(), ["Chrome OS français 1", "Android fr-fr-x-frd-local", "Android fr-fr-x-fra-network"]);
-    await page.locator(".checkRow button").nth(2).click(); await page.waitForFunction(() => LOG.some((x) => x.startsWith("say")), null, { timeout: 1000 });
-    assert.deepEqual(await tries(), ["Android fr-fr-x-fra-network"]);
-    // An error moves on at once. eSpeak is the last resort.
-    await page.locator(".checkRow button").nth(6).click(); await page.waitForFunction(() => LOG.some((x) => x.startsWith("say")), null, { timeout: 5000 });
-    assert.deepEqual(await tries(), ["Android ru-ru-x-ruf-local", "Android ru-ru-x-rud-network", "eSpeak Russian"]);
+    // A silent voice gives way to the recording, and the next word uses the recording at once.
+    await page.click("#openCheck"); const hear = (n) => page.locator(".checkRow").nth(n).locator("button").first().click(), said = (ms) => page.waitForFunction(() => LOG.some((x) => x.startsWith("say")), null, { timeout: ms });
+    await hear(1); await said(6000);
+    const fr = await tries(); assert.equal(fr[0], "Chrome OS français 1"); assert.match(fr[1], /^fr\/[a-z]+\.mp3$/); assert.equal(fr.length, 2);
+    await page.waitForFunction(() => document.querySelectorAll(".checkRow .out")[1].textContent.startsWith("🔊 הקלטה"));
+    await hear(1); await said(1000); assert.deepEqual(await tries(), [fr[1]]);
+    // Android voices come after the recording. Nobody waits for them.
+    await hear(3); await said(1000); assert.match((await tries()).join(), /^ru\/[a-z]+\.mp3$/);
+    // Without the recordings: an error moves on at once, and eSpeak is the last resort.
+    await page.evaluate(() => { window.NOFILES = true; });
+    await hear(3); await said(6000); assert.deepEqual((await tries()).slice(1), ["Android ru-ru-x-ruf-local", "Android ru-ru-x-rud-network", "eSpeak Russian"]);
     await shot(page, "check-chromebook");
   },
   async "no voice starts: the game says so, and goes on to the microphone"() {
     const page = await open(chromebook, { lang: "en", level: 1 });
-    await page.evaluate(() => { window.VOICES = ["a", "b", "c"].map((x) => ({ lang: "ru-RU", name: "Android " + x, localService: true, late: x === "a" ? 7000 : "never" })); });
+    await page.evaluate(() => { window.NOFILES = true; window.VOICES = ["a", "b", "c"].map((x) => ({ lang: "ru-RU", name: "Android " + x, localService: true, late: x === "a" ? 7000 : "never" })); });
     await page.locator("#langs button").nth(3).click();
     // Impatient presses on the same language must not send the voice back to the beginning.
-    for (let i = 0; i < 4; i++) { await page.waitForTimeout(700); await page.locator("#langs button").nth(3).click(); }
+    for (let i = 0; i < 3; i++) { await page.waitForTimeout(700); await page.locator("#langs button").nth(3).click(); }
     await page.waitForFunction(() => /לא התחיל לדבר/.test(document.querySelector("#voiceNote").textContent), null, { timeout: 5000 });
-    assert.deepEqual(await page.evaluate(() => LOG.filter((x) => x.startsWith("try"))), ["try Android a", "try Android b"]);
+    assert.deepEqual(await page.evaluate(() => LOG.filter((x) => x.startsWith("try"))), ["try ru/dog.mp3", "try Android a"]);
     await shot(page, "silent"); await page.click("#start");
     const e = (await cards(page))[0]; await page.evaluate((a) => ANSWERS.push(a), await form(page, e, "ru"));
     await openPair(page); await page.waitForSelector(".card.m", { timeout: 9000 }); await noOverlap(page);
+  },
+  async "a recording really plays"() {
+    const page = await open(chromebook, { lang: "ar", level: 1 });
+    const r = await page.evaluate(async () => {
+      window.REAL = true; window.VOICES = [];
+      return [await Speech.say(WORDS[0], "ar"), await Speech.say(WORDS.find((w) => w.id === "ice cream"), "ko", { twice: true })];
+    });
+    for (const x of r) { assert.equal(x.result, "ok"); assert.equal(x.voice, "הקלטה"); assert.ok(x.ms < 1500, x.ms); }
   },
   async "no microphone permission: answer by hand"() {
     const page = await open(chromebook, { lang: "fr", level: 2 });
