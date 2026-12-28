@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>משחק זיכרון: לומדים מילים</title>
+<style>
+:root{--bg:#fff8e7;--card:#ffffff;--back:#6c5ce7;--ink:#2d2a4a;--accent:#ff9f43;--ok:#2ecc71;--line:#e3dcc8;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#1b1a2e;--card:#2a2945;--back:#8b7cf6;--ink:#f3f1ff;--accent:#ffb36b;--line:#3d3b63}}
+:root[data-theme="dark"]{--bg:#1b1a2e;--card:#2a2945;--back:#8b7cf6;--ink:#f3f1ff;--accent:#ffb36b;--line:#3d3b63}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font-family:"Segoe UI",Arial,sans-serif;text-align:center}
+main{max-width:720px;margin:0 auto;padding:16px}
+h1{font-size:1.8rem;margin:.3em 0}
+.langs{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:14px 0}
+button{font:inherit;color:inherit;cursor:pointer}
+.lang{background:var(--card);border:3px solid var(--line);border-radius:16px;padding:12px 4px;font-size:1.1rem}
+.lang .f{font-size:2.2rem;display:block}
+.lang.on{border-color:var(--accent);background:var(--accent);color:#2d2a4a}
+.opt{display:flex;align-items:center;justify-content:space-between;background:var(--card);border:2px solid var(--line);border-radius:14px;padding:12px 16px;margin:8px 0;font-size:1.1rem}
+.opt input{width:26px;height:26px}
+.go{background:var(--ok);color:#10331f;border:0;border-radius:18px;padding:14px 40px;font-size:1.5rem;font-weight:700;margin-top:14px}
+.bar{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
+.small{background:var(--card);border:2px solid var(--line);border-radius:12px;padding:6px 14px}
+.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.c{aspect-ratio:1;perspective:600px;border:0;background:none;padding:0}
+.in{position:relative;width:100%;height:100%;transition:transform .35s;transform-style:preserve-3d}
+.c.f .in{transform:rotateY(180deg)}
+.fa,.ba{position:absolute;inset:0;backface-visibility:hidden;border-radius:14px;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.ba{background:var(--back);font-size:2.2rem;color:#fff}
+.fa{background:var(--card);border:3px solid var(--line);transform:rotateY(180deg)}
+.c.m .fa{border-color:var(--ok)}
+.em{font-size:clamp(2rem,10vw,3.6rem);line-height:1}
+.w{font-size:clamp(.8rem,3.4vw,1.2rem);margin-top:4px;font-weight:600;direction:ltr}
+.ov{position:fixed;inset:0;background:rgba(0,0,0,.6);display:none;align-items:center;justify-content:center;z-index:5}
+.ov.on{display:flex}
+.box{background:var(--card);border-radius:22px;padding:24px;width:min(90%,380px)}
+.box .em{font-size:5rem}
+.mic{background:var(--accent);color:#2d2a4a;border:0;border-radius:16px;padding:12px 22px;font-size:1.3rem;margin:6px}
+.win{font-size:2rem;margin:20px 0}
+</style>
+</head>
+<body>
+<main>
+<div id="vn" style="color:var(--accent);min-height:1.4em;font-weight:600"></div><section id="setup">
+<h1>🃏 משחק זיכרון: לומדים מילים</h1>
+<div>איזו שפה רוצים ללמוד?</div>
+<div class="langs" id="langs"></div>
+<label class="opt">להראות גם את המילה כתובה <input type="checkbox" id="showText" checked></label>
+<label class="opt">צריך להגיד את המילה כדי לקחת זוג 🎤 <input type="checkbox" id="sayMode"></label><label class="opt">חובה להגיד נכון (המחשב בודק) ✅ <input type="checkbox" id="strict"></label>
+<button class="go" id="start">▶ מתחילים</button>
+</section>
+<section id="game" hidden>
+<div class="bar"><button class="small" id="back">⬅ חזרה</button><span id="pairs"></span><button class="small" id="again">🔄 מחדש</button></div>
+<div class="grid" id="grid"></div>
+<div class="win" id="win" hidden>🎉 כל הכבוד! מצאת את כולם! 🎉</div>
+</section>
+</main>
+<div class="ov" id="ov"><div class="box"><div class="em" id="ovEm"></div><div class="w" id="ovW" style="font-size:1.8rem"></div><p>תגיד את המילה!</p><p id="st" style="min-height:1.5em;font-weight:600"></p><button class="mic" id="rep">🔊 שמע שוב</button><button class="mic" id="mic">🎤 אומר</button><button class="mic" id="done">✅ אמרתי</button></div></div>
+<script>
+var L={en:{n:"English",f:"🇬🇧",c:"en-US"},fr:{n:"Français",f:"🇫🇷",c:"fr-FR"},es:{n:"Español",f:"🇪🇸",c:"es-ES"},ru:{n:"Русский",f:"🇷🇺",c:"ru-RU"},ko:{n:"한국어",f:"🇰🇷",c:"ko-KR"},ar:{n:"العربية",f:"🇸🇦",c:"ar-SA"}};
+var W=[["🐶","dog","chien","perro","собака","개","كلب"],["🐱","cat","chat","gato","кошка","고양이","بسّة"],["🍎","apple","pomme","manzana","яблоко","사과","تفاحة"],["🍌","banana","banane","plátano","банан","바나나","موزة"],["☀️","sun","soleil","sol","солнце","해","شمس"],["🐟","fish","poisson","pez","рыба","물고기","سمكة"],["🏠","house","maison","casa","дом","집","بيت"],["🚗","car","voiture","coche","машина","자동차","سيارة"],["🌸","flower","fleur","flor","цветок","꽃","وردة"],["📖","book","livre","libro","книга","책","كتاب"],["🌳","tree","arbre","árbol","дерево","나무","شجرة"],["🐦","bird","oiseau","pájaro","птица","새","عصفور"],["🐴","horse","cheval","caballo","лошадь","말","حصان"],["🐮","cow","vache","vaca","корова","소","بقرة"],["🐘","elephant","éléphant","elefante","слон","코끼리","فيل"],["🦁","lion","lion","león","лев","사자","أسد"],["🐸","frog","grenouille","rana","лягушка","개구리","ضفدع"],["🐵","monkey","singe","mono","обезьяна","원숭이","قرد"],["🐰","rabbit","lapin","conejo","кролик","토끼","أرنب"],["🐢","turtle","tortue","tortuga","черепаха","거북이","سلحفاة"],["🦋","butterfly","papillon","mariposa","бабочка","나비","فراشة"],["🐝","bee","abeille","abeja","пчела","벌","نحلة"],["🐻","bear","ours","oso","медведь","곰","دب"],["🍇","grapes","raisin","uvas","виноград","포도","عنب"],["🍓","strawberry","fraise","fresa","клубника","딸기","فراولة"],["🍉","watermelon","pastèque","sandía","арбуз","수박","بطيخ"],["🍞","bread","pain","pan","хлеб","빵","خبز"],["🥕","carrot","carotte","zanahoria","морковь","당근","جزرة"],["🍕","pizza","pizza","pizza","пицца","피자","بيتزا"],["🥛","milk","lait","leche","молоко","우유","حليب"],["🍦","ice cream","glace","helado","мороженое","아이스크림","بوظة"],["🎂","cake","gâteau","pastel","торт","케이크","كيكة"],["⚽","ball","ballon","pelota","мяч","공","كرة"],["🚌","bus","bus","autobús","автобус","버스","باص"],["✈️","airplane","avion","avión","самолёт","비행기","طيارة"],["🚲","bicycle","vélo","bicicleta","велосипед","자전거","دراجة"],["⭐","star","étoile","estrella","звезда","별","نجمة"],["🌙","moon","lune","luna","луна","달","قمر"],["🌈","rainbow","arc-en-ciel","arcoíris","радуга","무지개","قوس قزح"],["☂️","umbrella","parapluie","paraguas","зонт","우산","شمسية"],["👕","shirt","chemise","camisa","рубашка","셔츠","قميص"],["⏰","clock","horloge","reloj","часы","시계","ساعة"],["🔑","key","clé","llave","ключ","열쇠","مفتاح"]];
+var IDX={en:1,fr:2,es:3,ru:4,ko:5,ar:6};
+var lang="en",open=[],lock=false,found=0,total=8,pending=null;
+var $=function(i){return document.getElementById(i)};
+var box=$("langs");
+Object.keys(L).forEach(function(k){var b=document.createElement("button");b.className="lang"+(k===lang?" on":"");b.innerHTML='<span class="f">'+L[k].f+'</span>'+L[k].n;b.onclick=function(){lang=k;setTimeout(chk,50);[].forEach.call(box.children,function(x){x.classList.remove("on")});b.classList.add("on");say(word(W[0]))};box.appendChild(b)});
+function word(w){return w[IDX[lang]]}
+function chk(){try{var p=L[lang].c.slice(0,2);var ok=speechSynthesis.getVoices().some(function(v){return v.lang.toLowerCase().replace("_","-").indexOf(p)===0});$("vn").textContent=ok?"":"⚠️ לא נמצא במחשב קול לשפה הזאת, ולכן לא תישמע הקראה. אפשר להוסיף קול בהגדרות המחשב."}catch(e){}}function say(t){try{speechSynthesis.cancel();var u=new SpeechSynthesisUtterance(t);u.lang=L[lang].c;u.rate=.85;window.lastU=u;ignoreUntil=1e12;var f=function(){if(window.lastU===u)ignoreUntil=performance.now()+2500};u.onend=f;u.onerror=f;setTimeout(f,3000);speechSynthesis.speak(u)}catch(e){}}
+function shuffle(a){for(var i=a.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1));var t=a[i];a[i]=a[j];a[j]=t}return a}
+function build(){
+  var g=$("grid");g.innerHTML="";$("win").hidden=true;open=[];lock=false;found=0;
+  window.seen=window.seen||[];var pool=W.filter(function(w){return seen.indexOf(w)<0});if(pool.length<total){seen=[];pool=W.slice()}var pick=shuffle(pool).slice(0,total);seen=seen.concat(pick);
+  var cards=shuffle(pick.concat(pick));
+  cards.forEach(function(w){
+    var b=document.createElement("button");b.className="c";
+    b.innerHTML='<div class="in"><div class="ba">❓</div><div class="fa"><div class="em">'+w[0]+'</div>'+($("showText").checked?'<div class="w">'+word(w)+'</div>':'')+'</div></div>';
+    b.onclick=function(){flip(b,w)};g.appendChild(b)});
+  upd();
+}
+function upd(){$("pairs").textContent="⭐ "+found+" / "+total}
+function flip(b,w){
+  if(lock||b.classList.contains("f"))return;
+  b.classList.add("f");say(word(w));open.push({b:b,w:w});
+  if(open.length===2){
+    lock=true;var a=open[0],c=open[1];
+    if(a.w===c.w){
+      if($("sayMode").checked||$("strict").checked){setTimeout(function(){ask(a,c)},900)}else{setTimeout(function(){good(a,c)},900)}
+    }else{setTimeout(function(){a.b.classList.remove("f");c.b.classList.remove("f");open=[];lock=false},1400)}
+  }
+}
+function good(a,c){
+  a.b.classList.add("m");c.b.classList.add("m");open=[];lock=false;found++;upd();
+  if(found===total){$("win").hidden=false}
+}
+function ask(a,c){
+  pending=[a,c];$("ovEm").textContent=a.w[0];$("ovW").textContent=$("showText").checked?word(a.w):"";
+  $("st").textContent="";$("mic").textContent="🎤 אומר";$("done").style.display=$("strict").checked?"none":"";fails=0;$("done").textContent=$("strict").checked?"⏭ דלג":"✅ אמרתי";$("ov").classList.add("on");startRec();
+}
+function finish(){$("ov").classList.remove("on");if(pending){good(pending[0],pending[1]);pending=null}}
+function norm(s){return s.toLowerCase().replace(/[\u064B-\u065F\u0670]/g,"").replace(/[أإآ]/g,"ا").replace(/ة/g,"ه").replace(/[^\p{L}\p{N}]/gu,"")}function lev(a,b){var d=[],i,j;for(i=0;i<=a.length;i++){d[i]=[i]}for(j=1;j<=b.length;j++){d[0][j]=j}for(i=1;i<=a.length;i++){for(j=1;j<=b.length;j++){d[i][j]=Math.min(d[i-1][j]+1,d[i][j-1]+1,d[i-1][j-1]+(a[i-1]===b[j-1]?0:1))}}return d[a.length][b.length]}function okSay(h,t){t=norm(t);var ws=h.split(/\s+/).concat([h]);return ws.some(function(w){w=norm(w);return w&&(w.indexOf(t)>-1||lev(w,t)<=(t.length>1?Math.max(1,Math.floor(t.length/3)):0))})}var rec=null,ignoreUntil=0,fails=0,recLang="";var wd=null,sk=null,tr=0;function mk(){var R=window.SpeechRecognition||window.webkitSpeechRecognition;var me=new R();me.lang=L[lang].c;me.continuous=true;me.maxAlternatives=5;me.on=false;me.audio=false;me.onstart=function(){if(rec!==me)return;me.on=true;$("st").textContent="🎤 מקשיב..."};me.onaudiostart=function(){me.audio=true;tr=0};me.onend=function(){me.on=false;me.audio=false;if(rec===me&&pending&&!me.dead){setTimeout(function(){if(rec===me&&pending&&!me.on){try{me.start()}catch(e){}}},300)}};me.onerror=function(e){if(rec!==me)return;if(e.error==="not-allowed"||e.error==="service-not-allowed"){me.dead=true;$("st").textContent="צריך לאשר גישה למיקרופון";$("done").style.display=""}else if(e.error!=="no-speech"&&e.error!=="aborted"){$("st").textContent="לא שמעתי, נסה שוב"}};me.onresult=function(e){if(rec!==me||!pending||performance.now()<ignoreUntil)return;var r=e.results[e.results.length-1],ok=false,h=r[0].transcript;for(var i=0;i<r.length;i++){if(okSay(r[i].transcript,word(pending[0].w)))ok=true}if(ok||!$("strict").checked){$("st").textContent="👏 "+h;setTimeout(finish,700)}else{fails++;$("st").textContent="שמעתי: "+h+" · נסה שוב 🙂";$("done").style.display=""}};return me}function startRec(hard){ignoreUntil=Math.max(ignoreUntil,performance.now()+1500);var R=window.SpeechRecognition||window.webkitSpeechRecognition;if(!R){$("st").textContent="אין זיהוי דיבור במכשיר הזה";$("done").style.display="";return}if(hard===true)tr=0;if(rec&&(hard||recLang!==lang)){var old=rec;rec=null;old.dead=true;try{old.abort()}catch(e){}}if(!rec){rec=mk();recLang=lang}rec.dead=false;if(!rec.on){try{rec.start()}catch(e){}}$("st").textContent="🎤 מקשיב...";var me=rec;clearTimeout(wd);wd=setTimeout(function(){if(pending&&rec===me&&!me.audio&&me.on){tr++;if(tr>3){$("st").textContent="המיקרופון לא מגיב. אפשר לדלג";$("done").style.display=""}else{startRec("auto")}}},5000);clearTimeout(sk);sk=setTimeout(function(){if(pending)$("done").style.display=""},8000)}function startRecOld(){ignoreUntil=performance.now()+1500;var R=window.SpeechRecognition||window.webkitSpeechRecognition;if(!R){$("st").textContent="אין זיהוי דיבור במכשיר הזה";$("done").style.display="";return}if(rec&&recLang!==lang){rec.dead=true;try{rec.abort()}catch(e){}rec=null}if(rec){rec.dead=false;if(!rec.on){try{rec.start()}catch(e){}}$("st").textContent="🎤 מקשיב...";return}rec=new R();recLang=lang;rec.lang=L[lang].c;rec.continuous=true;rec.maxAlternatives=5;rec.on=false;rec.onstart=function(){rec.on=true;$("st").textContent="🎤 מקשיב..."};rec.onend=function(){rec.on=false;if(pending&&rec&&!rec.dead){try{rec.start()}catch(e){}}};rec.onerror=function(e){if(e.error==="not-allowed"||e.error==="service-not-allowed"){rec.dead=true;$("st").textContent="צריך לאשר גישה למיקרופון";$("done").style.display=""}else if(e.error!=="no-speech"&&e.error!=="aborted"){$("st").textContent="לא שמעתי, נסה שוב"}};rec.onresult=function(e){if(!pending||performance.now()<ignoreUntil)return;var r=e.results[e.results.length-1],ok=false,h=r[0].transcript;for(var i=0;i<r.length;i++){if(okSay(r[i].transcript,word(pending[0].w)))ok=true}if(ok||!$("strict").checked){$("st").textContent="👏 "+h;setTimeout(finish,700)}else{fails++;$("st").textContent="שמעתי: "+h+" · נסה שוב 🙂";$("done").style.display=""}};try{rec.start()}catch(e){}}$("done").onclick=finish;
+$("mic").onclick=function(){return startRec(true);
+  var R=window.SpeechRecognition||window.webkitSpeechRecognition;
+  if(!R){$("st").textContent="אין זיהוי דיבור במכשיר הזה";$("done").style.display="";return}var target=pending?word(pending[0].w):"";
+  try{var r=new R();r.lang=L[lang].c;r.maxAlternatives=5;r.onresult=function(e){var ok=false;for(var i=0;i<e.results[0].length;i++){if(okSay(e.results[0][i].transcript,target))ok=true}if(ok||!$("strict").checked){$("st").textContent="👏";setTimeout(finish,600)}else{$("st").textContent="לא בדיוק, ננסה שוב 🙂";$("mic").textContent="🎤 עוד פעם";say(target)}};r.onerror=function(e){$("st").textContent=e.error==="not-allowed"?"צריך לאשר גישה למיקרופון":"לא שמעתי, ננסה שוב";$("mic").textContent="🎤 עוד פעם";$("done").style.display=""};r.onend=function(){if($("mic").textContent.indexOf("מקשיב")>-1)$("mic").textContent="🎤 עוד פעם"};r.start();$("mic").textContent="🎤 מקשיב..."}catch(e){finish()}
+};
+$("rep").onclick=function(){if(!pending)return;say(word(pending[0].w))};try{speechSynthesis.onvoiceschanged=chk}catch(e){}chk();$("start").onclick=function(){$("setup").hidden=true;$("game").hidden=false;build()};
+$("again").onclick=build;
+$("back").onclick=function(){if(rec){rec.dead=true;try{rec.abort()}catch(e){}rec=null}$("game").hidden=true;$("setup").hidden=false;$("ov").classList.remove("on")};
+</script>
+</body>
+</html>
