@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 const require = createRequire(import.meta.url);
 const { chromium } = require(process.env.PLAYWRIGHT || "playwright");
 const shots = process.env.SHOTS;
-const url = "file://" + fileURLToPath(new URL("../index.html", import.meta.url));
+const url = process.env.URL_UNDER_TEST || "file://" + fileURLToPath(new URL("../index.html", import.meta.url));
 
 function fake() {
   const log = (window.LOG = []);
