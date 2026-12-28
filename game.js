@@ -41,6 +41,10 @@
     if (saved.lang === "ja" && saved.romaji) n.appendChild(el("small", "", w.romaji));
     return n;
   }
+  // One syllable, such as 개 or き. The recognizer often returns nothing for these.
+  function isShort(w, lang) {
+    return (lang === "ko" || lang === "ja") && Match.norm(w.forms[lang][0], lang).replace(/[^aiueoOU]/g, "").length < 2;
+  }
   // What the computer heard, with Latin letters for Japanese.
   function heard(s, lang) {
     var latin = lang === "ja" && saved.romaji ? Match.latin(s) : "";
@@ -231,7 +235,7 @@
     $("ovSaid").hidden = true;
     $("ovTry").hidden = true;
     $("ov").hidden = false;
-    var tries = 0;
+    var tries = 0, blanks = 0, short = isShort(w, saved.lang);
     return new Promise(function (resolve) {
       var me = turn = {};
       var alive = function () { return turn === me && r === round; };
@@ -253,6 +257,7 @@
         $("ovTry").hidden = true;
         var res = await Speech.listen({
           lang: saved.lang,
+          patient: short || blanks > 0,
           judge: function (g) { return Match.judge(g, w, saved.lang, WORDS); },
           onState: function (st) {
             if (alive() && s === step) mic(st, { opening: "רגע...", listening: "עכשיו אומרים!", hearing: "שומעים אותך..." }[st]);
@@ -263,15 +268,19 @@
           mic("ok", "כל הכבוד!");
           $("ovHeard").textContent = "";
           end("ok", 900);
-        } else if (res.result === "wrong") {
+        } else if (res.result === "wrong" || res.result === "unclear") {
           tries++;
-          $("ovHeard").textContent = heard(res.heard, saved.lang);
+          if (res.result === "unclear") blanks++;
+          $("ovHeard").textContent = res.heard ? heard(res.heard, saved.lang) : "";
           if (tries >= MAX_TRIES) {
             mic("ok", "ניסיון יפה! ממשיכים");
             await Speech.say(text(w), saved.lang);
-            end("tried", 500);
-          } else {
+            // If the computer never made out a word, it is not the child who found it hard.
+            end(blanks === tries ? "skipped" : "tried", 500);
+          } else if (res.heard) {
             repeat("כמעט! מקשיבים שוב ואומרים");
+          } else {
+            repeat(short ? "מילה קצרצרה! אומרים אותה פעמיים" : "שמענו אותך! עוד פעם, חזק וברור", short);
           }
         } else if (res.result === "silence") {
           mic("idle", "לא שמענו. ננסה שוב?");
@@ -285,11 +294,11 @@
           }[res.result]);
         }
       }
-      async function repeat(msg) {
+      async function repeat(msg, twice) {
         var s = ++step;
         $("ovTry").hidden = true;
         mic("speaking", msg || "מקשיבים...");
-        await Speech.say(text(w), saved.lang);
+        await Speech.say(text(w), saved.lang, twice);
         if (alive() && s === step) micOk ? listen() : byHand("אומרים ולוחצים ✅");
       }
       $("ovAgain").onclick = function () { repeat(); };
@@ -350,13 +359,13 @@
       talk.onclick = async function () {
         if (!await Speech.askForMic()) { out.textContent = Speech.canListen ? "❌ אין גישה למיקרופון" : "❌ אין זיהוי דיבור בדפדפן הזה"; return; }
         var res = await Speech.listen({
-          lang: k, wait: 10000,
+          lang: k, wait: 10000, patient: isShort(w, k),
           judge: function (g) { return Match.judge(g, w, k, WORDS); },
           onState: function (s) { out.textContent = s === "opening" ? "⏳" : "🎤 עכשיו אומרים"; }
         });
         if (res.result === "cancelled") out.textContent = "";
         else if (res.heard) out.textContent = (res.result === "ok" ? "✅ " : "🙂 ") + heard(res.heard, k);
-        else out.textContent = { silence: "לא נשמע כלום", denied: "❌ אין גישה למיקרופון", unsupported: "❌ השפה לא נתמכת", offline: "❌ אין אינטרנט", broken: "❌ המיקרופון לא מגיב" }[res.result];
+        else out.textContent = { silence: "לא נשמע כלום", unclear: "👂 נשמע קול, אבל לא זוהתה מילה. לנסות שוב, ואפשר לומר אותה פעמיים", denied: "❌ אין גישה למיקרופון", unsupported: "❌ השפה לא נתמכת", offline: "❌ אין אינטרנט", broken: "❌ המיקרופון לא מגיב" }[res.result];
       };
       out.textContent = v ? "קול: " + v.name : "❌ אין קול בשפה הזאת";
       row.appendChild(play); row.appendChild(talk); row.appendChild(out);

@@ -1,5 +1,5 @@
 // Plays the game in a real browser with a pretend voice and a pretend microphone.
-// Run: NODE_PATH=$(npm root -g) node test/browser.mjs   (needs playwright)
+// Run: NODE_PATH=$(npm root -g) node test/browser.mjs   (needs playwright; ONLY=part-of-a-name runs one test)
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 import assert from "node:assert/strict";
@@ -12,7 +12,7 @@ function fake() {
   const log = (window.LOG = []);
   window.ANSWERS = []; // what the "child" says each time the microphone opens
   let talking = false, live = null;
-  const voices = ["en-US", "ja-JP", "ar", "fr-FR"].map((lang) => ({ lang, name: "Google " + lang }));
+  const voices = ["en-US", "ja-JP", "ar", "fr-FR", "ko-KR"].map((lang) => ({ lang, name: "Google " + lang }));
   const synth = {
     getVoices: () => voices, addEventListener() {},
     cancel() { if (synth.t) { clearTimeout(synth.t); synth.t = 0; talking = false; } },
@@ -27,13 +27,15 @@ function fake() {
   window.SpeechRecognition = window.webkitSpeechRecognition = function () {
     this.start = () => {
       if (talking) log.push("OVERLAP: listened while speaking");
-      live = this; log.push("mic " + this.lang);
+      live = this; log.push("mic " + this.lang + (this.continuous ? " patient" : ""));
       const a = window.ANSWERS.shift();
       if (a === "DEAD") return;
       if (a === "BADLANG") { setTimeout(() => { this.onerror({ error: "language-not-supported" }); live = null; this.onend(); }, 50); return; }
       setTimeout(() => {
         if (live !== this) return;
         this.onaudiostart(); log.push("open");
+        // A sound without any word: Chrome just ends, or stays open when continuous.
+        if (a === "BLANK") { this.onspeechstart(); if (!this.continuous) this.t = setTimeout(() => { live = null; this.onend(); }, 200); return; }
         if (a == null) { this.t = setTimeout(() => { live = null; this.onerror({ error: "no-speech" }); this.onend(); }, 1500); return; }
         // Answers right after the microphone opens: the case that used to be lost.
         this.t = setTimeout(() => {
@@ -113,6 +115,30 @@ const tests = {
     await openPair(page); await page.waitForSelector(".card.m", { timeout: 12000 });
     assert.deepEqual(await page.evaluate(() => LOG.filter((x) => x.startsWith("mic"))), ["mic ar-IL", "mic ar-LB", "mic ar-LB"]);
   },
+  async "a sound without a word: the microphone becomes patient"() {
+    const page = await open(chromebook, { lang: "en", level: 1 });
+    await page.click("#start");
+    const e = (await cards(page))[0]; await page.evaluate((a) => ANSWERS.push("BLANK", a), await form(page, e, "en"));
+    await openPair(page); await page.waitForSelector(".card.m", { timeout: 6000 }); await noOverlap(page);
+    assert.deepEqual(await page.evaluate(() => LOG.filter((x) => x.startsWith("mic"))), ["mic en-US", "mic en-US patient"]);
+  },
+  async "a one-syllable word that is never recognised does not trap or blame the child"() {
+    const page = await open(chromebook, { lang: "ko", level: 1, topic: "body" });
+    await page.click("#start");
+    const at = await page.evaluate(() => {
+      const e = [...document.querySelectorAll(".card .em")].map((x) => x.textContent);
+      const i = e.findIndex((x) => WORDS.find((w) => w.emoji === x).forms.ko[0].length === 1);
+      ANSWERS.push("BLANK", "BLANK", "BLANK");
+      return [i, e.lastIndexOf(e[i]), e[i]];
+    });
+    await page.locator(".card").nth(at[0]).click(); await page.waitForTimeout(80); await page.locator(".card").nth(at[1]).click();
+    await page.waitForFunction(() => /פעמיים/.test(document.querySelector("#ovPrompt").textContent)); await shot(page, "twice");
+    await page.waitForSelector(".card.m", { timeout: 20000 }); await noOverlap(page);
+    const word = await form(page, at[2], "ko"), log = await page.evaluate(() => LOG);
+    assert.ok(log.includes(`say ${word}, ${word}`)); assert.equal(log.filter((x) => x === "mic ko-KR patient").length, 3);
+    const s = await page.evaluate(() => Object.values(JSON.parse(localStorage["memory-game-2"]).words["0:ko"])[0]);
+    assert.deepEqual(s, { seen: 1, ok: 0, hard: 0 });
+  },
   async "no microphone permission: answer by hand"() {
     const page = await open(chromebook, { lang: "fr", level: 2 });
     await page.evaluate(() => { window.DENY = true; }); await page.click("#start");
@@ -138,7 +164,8 @@ const tests = {
     assert.ok(await phone.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   }
 };
-await Promise.all(Object.entries(tests).map(async ([name, fn]) => {
+const chosen = Object.entries(tests).filter(([name]) => name.includes(process.env.ONLY || ""));
+await Promise.all(chosen.map(async ([name, fn]) => {
   try { await fn(); console.log("ok   " + name); } catch (e) { process.exitCode = 1; console.log("FAIL " + name + "\n" + e.stack.slice(0, 500)); }
 }));
 if (process.exitCode) for (const p of Object.values(pages)) console.log(JSON.stringify(await p.evaluate(() => [localStorage["memory-game-2"], document.querySelector("#ovPrompt").textContent, LOG]).catch((e) => e.message)));

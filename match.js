@@ -122,12 +122,17 @@
   // "It's a ..." endings that Japanese and Korean attach without a space.
   var ENDINGS = { ja: /(ですよ|ですね|です|だよ|だね|だ)$/, ko: /(이에요|예요|입니다|이야|야)$/ };
 
+  var TWICE = /^(.+?)\1+$/;
+
   // Every run of up to 4 words, so "it's a dog" still contains "dog".
   // Each piece is { raw, sounds }.
   function pieces(text, lang) {
     var parts = text.trim().split(/[\s'’]+/), out = [], i, n;
     var add = function (raw) {
       var sounds = norms(raw, lang);
+      // A short word said twice comes back as one word: 개개, てて.
+      if (lang === "ko" || lang === "ja") sounds = sounds.concat(sounds.filter(function (s) { return TWICE.test(s); })
+        .map(function (s) { return s.replace(TWICE, "$1"); }));
       if (sounds.length) out.push({ raw: raw, sounds: sounds });
     };
     for (i = 0; i < parts.length; i++) {

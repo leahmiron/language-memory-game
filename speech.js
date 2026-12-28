@@ -3,6 +3,7 @@
 // same time, and "listening" is shown only once the microphone is really open.
 (function (root) {
   var SR = root.SpeechRecognition || root.webkitSpeechRecognition;
+  var ANDROID = /Android/.test(navigator.userAgent); // continuous listening is unreliable there
   var LANGS = {
     en: { name: "English", he: "אנגלית", tts: ["en-US", "en-GB"], stt: ["en-US"] },
     fr: { name: "Français", he: "צרפתית", tts: ["fr-FR"], stt: ["fr-FR"] },
@@ -36,7 +37,10 @@
 
   // Resolves when the word has finished playing, or soon after if the browser
   // never reports the end.
-  function say(text, lang) {
+  function say(text, lang, twice) {
+    // Alone, は (tooth) may be read as the particle "wa".
+    if (text === "は") text = "歯";
+    if (twice) text += ", " + text;
     stopListening();
     stopSpeaking();
     return new Promise(function (resolve) {
@@ -49,8 +53,7 @@
       };
       speaking = done;
       if (!voice) { timer = setTimeout(done, 300); return; }
-      // Alone, は (tooth) may be read as the particle "wa".
-      var u = new SpeechSynthesisUtterance(text === "は" ? "歯" : text);
+      var u = new SpeechSynthesisUtterance(text);
       u.voice = voice;
       u.lang = voice.lang;
       u.rate = 0.85;
@@ -69,33 +72,44 @@
   var session = null;
   function stopListening() { if (session) session.finish({ result: "cancelled" }); }
 
-  // Listens for one answer. opts: lang, judge(guesses), onState("opening"|"listening"|"hearing").
-  // Resolves with { result, heard }, where result is one of:
-  // ok, wrong, silence, denied, unsupported, offline, broken, cancelled.
+  // Listens for one answer. opts: lang, judge(guesses), onState("opening"|"listening"|"hearing"), patient.
+  // Resolves with { result, heard }, where result is one of: ok, wrong, silence,
+  // unclear (a sound but no word), denied, unsupported, offline, broken, cancelled.
+  //
+  // Chrome stops listening half a second after the first sound. For a word of one syllable
+  // it then often ends without any answer. A patient microphone stays open until a word
+  // comes back. It is for short words, and for any word after an end without an answer.
   function listen(opts) {
     stopListening();
     if (!SR) return Promise.resolve({ result: "unsupported" });
     return new Promise(function (resolve) {
-      var me = { over: false }, rec = null, watchdog, early, failures = 0;
+      var me = { over: false }, rec = null, watchdog, early, noWord, failures = 0, blanks = opts.patient ? 1 : 0;
       var limit = setTimeout(function () { me.finish({ result: "silence" }); }, opts.wait || 20000);
       session = me;
       me.finish = function (r) {
         if (me.over) return;
         me.over = true;
-        clearTimeout(limit); clearTimeout(watchdog); clearTimeout(early);
+        clearTimeout(limit); clearTimeout(watchdog); clearTimeout(early); clearTimeout(noWord);
         if (session === me) session = null;
         if (rec) { try { rec.abort(); } catch (e) { /* already stopped */ } }
         resolve(r);
       };
 
+      // A sound was heard, but no word came back.
+      function blank() {
+        if (++blanks > 1) { me.finish({ result: "unclear" }); return; }
+        opts.onState("opening");
+        setTimeout(open, 250);
+      }
+
       function open() {
         if (me.over) return;
-        var codes = LANGS[opts.lang].stt, r = rec = new SR(), live = false, lastInterim = null;
+        var codes = LANGS[opts.lang].stt, r = rec = new SR(), live = false, sound = false, lastInterim = null;
         var mine = function () { return !me.over && rec === r; };
         r.lang = codes[sttPick[opts.lang] || 0];
         r.interimResults = true;
         r.maxAlternatives = 10;
-        r.continuous = false;
+        r.continuous = blanks > 0 && !ANDROID;
         opts.onState("opening");
         r.onaudiostart = function () {
           if (!mine()) return;
@@ -104,23 +118,32 @@
           clearTimeout(watchdog);
           opts.onState("listening");
         };
-        r.onspeechstart = function () { if (mine()) opts.onState("hearing"); };
+        r.onspeechstart = function () {
+          if (!mine()) return;
+          sound = true;
+          opts.onState("hearing");
+          if (r.continuous) noWord = setTimeout(function () { if (mine() && !lastInterim) blank(); }, 3000);
+        };
         r.onresult = function (e) {
           if (!mine()) return;
           clearTimeout(early);
-          var res = e.results[e.results.length - 1], guesses = [];
-          for (var i = 0; i < res.length; i++) guesses.push(res[i].transcript);
+          var last = e.results.length - 1, res = e.results[last], start = "", guesses = [], i;
+          // One answer may arrive in parts.
+          for (i = e.resultIndex || 0; i < last; i++) start += e.results[i][0].transcript;
+          for (i = 0; i < res.length; i++) guesses.push(start + res[i].transcript);
+          if (!guesses.length || !guesses[0].trim()) return;
           lastInterim = guesses;
           var verdict = opts.judge(guesses);
-          if (res.isFinal) {
-            me.finish({ result: verdict === "no" ? "wrong" : "ok", heard: guesses[0].trim() });
-          } else if (verdict === "exact") {
-            // Right already: answer quickly, unless the word is still growing (car → carrot).
-            early = setTimeout(function () { me.finish({ result: "ok", heard: guesses[0].trim() }); }, 450);
-          }
+          var answer = function () { me.finish({ result: verdict === "no" ? "wrong" : "ok", heard: guesses[0].trim() }); };
+          if (res.isFinal) answer();
+          // Right already: answer quickly, unless the word is still growing (car → carrot).
+          else if (verdict === "exact") early = setTimeout(answer, 450);
+          // A patient microphone may take long to call an answer final.
+          else if (r.continuous) early = setTimeout(answer, 1500);
         };
         r.onerror = function (e) {
           if (!mine()) return;
+          sound = false; // it ended because of the error, not for lack of a word
           if (e.error === "not-allowed" || e.error === "service-not-allowed" || e.error === "audio-capture") {
             me.finish({ result: "denied" });
           } else if (e.error === "network") {
@@ -135,12 +158,14 @@
         r.onend = function () {
           if (!mine()) return;
           clearTimeout(watchdog);
+          clearTimeout(noWord);
           // Some browsers end without ever sending a final result.
           if (lastInterim) {
             var v = opts.judge(lastInterim);
             me.finish({ result: v === "no" ? "wrong" : "ok", heard: lastInterim[0].trim() });
             return;
           }
+          if (sound) { blank(); return; }
           opts.onState("opening");
           setTimeout(open, 250);
         };

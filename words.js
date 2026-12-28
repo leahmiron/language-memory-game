@@ -6,12 +6,12 @@
 (function (root) {
   var RAW = {
     animals: `
-1|🐶|כלב|dog|chien|perro|собака|개/강아지|كلب|いぬ/犬/イヌ/ワンちゃん|inu
+1|🐶|כלב|dog|chien|perro|собака|강아지/개|كلب|いぬ/犬/イヌ/ワンちゃん|inu
 1|🐱|חתול|cat|chat|gato|кошка/кот|고양이|بسّة/قطة/بسة|ねこ/猫/ネコ|neko
 1|🐟|דג|fish|poisson|pez/pescado|рыба|물고기|سمكة/سمك|さかな/魚|sakana
 1|🐦|ציפור|bird|oiseau|pájaro|птица|새|عصفور/طير|とり/鳥|tori
 1|🐴|סוס|horse|cheval|caballo|лошадь/конь|말|حصان|うま/馬|uma
-1|🐮|פרה|cow|vache|vaca/baca|корова|소|بقرة|うし/牛|ushi
+1|🐮|פרה|cow|vache|vaca/baca|корова|젖소/소|بقرة|うし/牛|ushi
 2|🐘|פיל|elephant|éléphant|elefante|слон|코끼리|فيل|ぞう/象/ゾウ|zō
 1|🦁|אריה|lion|lion|león|лев|사자|أسد|ライオン|raion
 1|🐸|צפרדע|frog|grenouille|rana|лягушка|개구리|ضفدع|かえる/蛙/カエル/帰る|kaeru
@@ -19,14 +19,14 @@
 1|🐰|ארנב|rabbit/bunny|lapin|conejo|кролик/заяц|토끼|أرنب|うさぎ/兎/ウサギ|usagi
 2|🐢|צב|turtle/tortoise|tortue|tortuga|черепаха|거북이|سلحفاة/زلحفة|かめ/亀/カメ|kame
 2|🦋|פרפר|butterfly|papillon|mariposa|бабочка|나비|فراشة|ちょうちょ/蝶々/蝶/ちょう|chōcho
-1|🐝|דבורה|bee/be/b|abeille|abeja|пчела|벌|نحلة|はち/蜂/ハチ/八/8|hachi
+1|🐝|דבורה|bee/be/b|abeille|abeja|пчела|꿀벌/벌|نحلة|はち/蜂/ハチ/八/8|hachi
 1|🐻|דוב|bear/bare|ours|oso|медведь|곰|دب|くま/熊/クマ|kuma
 1|🐷|חזיר|pig|cochon|cerdo|свинья|돼지|خنزير|ぶた/豚/ブタ|buta
 2|🐑|כבשה|sheep/ship|mouton|oveja|овца|양|خروف|ひつじ/羊/ヒツジ|hitsuji
 2|🐐|עז|goat|chèvre|cabra|коза|염소|عنزة/معزة|やぎ/山羊/ヤギ|yagi
 1|🐔|תרנגולת|chicken/hen|poule|gallina|курица|닭/닥|جاجة/دجاجة|にわとり/鶏/ニワトリ|niwatori
 1|🦆|ברווז|duck|canard|pato|утка|오리|بطة|あひる/アヒル/かも/鴨|ahiru
-1|🐭|עכבר|mouse|souris|ratón|мышь/мышка|쥐/생쥐|فار/فأر|ねずみ/鼠/ネズミ|nezumi
+1|🐭|עכבר|mouse|souris|ratón|мышь/мышка|생쥐/쥐|فار/فأر|ねずみ/鼠/ネズミ|nezumi
 2|🐍|נחש|snake|serpent|serpiente|змея|뱀|حية/أفعى|へび/蛇/ヘビ|hebi
 2|🐯|טיגריס|tiger|tigre|tigre|тигр|호랑이|نمر|とら/虎/トラ|tora
 2|🦒|ג'ירפה|giraffe|girafe|jirafa|жираф|기린|زرافة|きりん/キリン|kirin
@@ -90,7 +90,7 @@
 2|🔥|אש|fire|feu|fuego|огонь|불|نار|ひ/火/日|hi
 2|🌊|ים|sea/see/c|mer/mère/maire|mar|море|바다|بحر|うみ/海|umi
 2|⛰️|הר|mountain|montagne|montaña|гора|산|جبل|やま/山|yama
-2|🍃|עלה|leaf/leave/leaves|feuille|hoja|лист|잎|ورقة|はっぱ/葉っぱ/葉|happa`,
+2|🍃|עלה|leaf/leave/leaves|feuille|hoja|лист|나뭇잎/잎|ورقة|はっぱ/葉っぱ/葉|happa`,
     home: `
 1|🏠|בית|house/home|maison|casa|дом|집|بيت|いえ/家/おうち|ie
 1|📖|ספר|book|livre|libro|книга|책|كتاب|ほん/本|hon

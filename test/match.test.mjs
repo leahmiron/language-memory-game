@@ -57,6 +57,7 @@ test("Japanese and Korean are judged by sound", () => {
     ["去る", "monkey", "ja", "exact"], ["気", "tree", "ja", "exact"], ["行き", "snow", "ja", "exact"], ["いいえ", "house", "ja", "exact"],
     ["葉", "tooth", "ja", "exact"], ["葉", "leaf", "ja", "exact"], ["はっぱ", "tooth", "ja", "no"], ["学校", "cow", "ja", "no"],
     ["게", "dog", "ko", "exact"], ["세", "bird", "ko", "exact"], ["입", "leaf", "ko", "exact"], ["코양이", "cat", "ko", "close"],
+    ["개개", "dog", "ko", "exact"], ["てて", "hand", "ja", "exact"], ["みみ", "eye", "ja", "no"], ["ママ", "mom", "ja", "exact"],
     ["발", "arm", "ko", "no"], ["손", "cow", "ko", "no"], ["학교", "cat", "ko", "no"]
   ]) assert.equal(judge(heard, id, lang), want, `${heard} for ${id}`);
   assert.equal(Match.latin("寿司"), "sushi");
