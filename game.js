@@ -41,6 +41,11 @@
     if (saved.lang === "ja" && saved.romaji) n.appendChild(el("small", "", w.romaji));
     return n;
   }
+  // What the computer heard, with Latin letters for Japanese.
+  function heard(s, lang) {
+    var latin = lang === "ja" && saved.romaji ? Match.latin(s) : "";
+    return "המחשב שמע: \u2066" + s + (latin && latin !== s ? " (" + latin + ")" : "") + "\u2069";
+  }
   function show(id) {
     ["setup", "game", "album", "check"].forEach(function (s) { $(s).hidden = s !== id; });
     window.scrollTo(0, 0);
@@ -260,7 +265,7 @@
           end("ok", 900);
         } else if (res.result === "wrong") {
           tries++;
-          $("ovHeard").textContent = "המחשב שמע: " + res.heard;
+          $("ovHeard").textContent = heard(res.heard, saved.lang);
           if (tries >= MAX_TRIES) {
             mic("ok", "ניסיון יפה! ממשיכים");
             await Speech.say(text(w), saved.lang);
@@ -339,7 +344,7 @@
       var w = WORDS[Math.floor(Math.random() * 10)], row = el("div", "checkRow"), out = el("span", "out");
       var v = Speech.voiceFor(k);
       row.appendChild(el("span", "name")).append(flag(k), " " + LANGS[k].he);
-      var play = el("button", "small", "🔊 " + w.emoji), talk = el("button", "small", "🎤");
+      var play = el("button", "small", "🔊 " + w.emoji + " \u2066" + w.forms[k][0] + (k === "ja" ? " (" + w.romaji + ")" : "") + "\u2069"), talk = el("button", "small", "🎤");
       talk.setAttribute("aria-label", "בדיקת מיקרופון ב" + LANGS[k].he);
       play.onclick = function () { Speech.say(w.forms[k][0], k); };
       talk.onclick = async function () {
@@ -350,7 +355,7 @@
           onState: function (s) { out.textContent = s === "opening" ? "⏳" : "🎤 עכשיו אומרים"; }
         });
         if (res.result === "cancelled") out.textContent = "";
-        else if (res.heard) out.textContent = (res.result === "ok" ? "✅ " : "🙂 ") + "המחשב שמע: " + res.heard;
+        else if (res.heard) out.textContent = (res.result === "ok" ? "✅ " : "🙂 ") + heard(res.heard, k);
         else out.textContent = { silence: "לא נשמע כלום", denied: "❌ אין גישה למיקרופון", unsupported: "❌ השפה לא נתמכת", offline: "❌ אין אינטרנט", broken: "❌ המיקרופון לא מגיב" }[res.result];
       };
       out.textContent = v ? "קול: " + v.name : "❌ אין קול בשפה הזאת";

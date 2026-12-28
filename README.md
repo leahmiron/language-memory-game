@@ -7,7 +7,8 @@ Plain HTML and JavaScript, with no build step. Open `index.html` through a web s
 | File | What it holds |
 | --- | --- |
 | `words.js` | The 150 words. Add a word by adding a line; the format is at the top of the file. |
-| `match.js` | Decides whether what the microphone heard counts as the word. |
+| `match.js` | Decides whether what the microphone heard counts as the word. Japanese and Korean are compared by sound. |
+| `ja-readings.js` | How common Japanese words with kanji are read. Made by `tools/ja-readings.py`; a new word in `words.js` does not need it. |
 | `speech.js` | Reading aloud and listening, never both at once. |
 | `game.js`, `style.css`, `index.html` | The screens. |
 | `flags/` | One picture per language, because Windows shows flag emoji as letters. |

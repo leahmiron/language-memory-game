@@ -49,7 +49,8 @@
       };
       speaking = done;
       if (!voice) { timer = setTimeout(done, 300); return; }
-      var u = new SpeechSynthesisUtterance(text);
+      // Alone, は (tooth) may be read as the particle "wa".
+      var u = new SpeechSynthesisUtterance(text === "は" ? "歯" : text);
       u.voice = voice;
       u.lang = voice.lang;
       u.rate = 0.85;
@@ -93,7 +94,7 @@
         var mine = function () { return !me.over && rec === r; };
         r.lang = codes[sttPick[opts.lang] || 0];
         r.interimResults = true;
-        r.maxAlternatives = 5;
+        r.maxAlternatives = 10;
         r.continuous = false;
         opts.onState("opening");
         r.onaudiostart = function () {

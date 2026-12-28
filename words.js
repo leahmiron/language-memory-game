@@ -22,7 +22,7 @@
 1|🐝|דבורה|bee/be/b|abeille|abeja|пчела|벌|نحلة|はち/蜂/ハチ/八/8|hachi
 1|🐻|דוב|bear/bare|ours|oso|медведь|곰|دب|くま/熊/クマ|kuma
 1|🐷|חזיר|pig|cochon|cerdo|свинья|돼지|خنزير|ぶた/豚/ブタ|buta
-2|🐑|כבשה|sheep|mouton|oveja|овца|양|خروف|ひつじ/羊/ヒツジ|hitsuji
+2|🐑|כבשה|sheep/ship|mouton|oveja|овца|양|خروف|ひつじ/羊/ヒツジ|hitsuji
 2|🐐|עז|goat|chèvre|cabra|коза|염소|عنزة/معزة|やぎ/山羊/ヤギ|yagi
 1|🐔|תרנגולת|chicken/hen|poule|gallina|курица|닭/닥|جاجة/دجاجة|にわとり/鶏/ニワトリ|niwatori
 1|🦆|ברווז|duck|canard|pato|утка|오리|بطة|あひる/アヒル/かも/鴨|ahiru
@@ -64,7 +64,7 @@
 1|🥚|ביצה|egg|œuf/oeuf|huevo|яйцо|계란/달걀|بيضة/بيض|たまご/卵/玉子|tamago
 2|🧀|גבינה|cheese|fromage|queso|сыр|치즈|جبنة/جبن|チーズ|chīzu
 2|🍚|אורז|rice|riz/ris|arroz|рис|밥/쌀|رز/أرز|ごはん/ご飯/御飯|gohan
-1|💧|מים|water|eau/au/oh|agua|вода|물|مي/ماء/مية/ماي|みず/水|mizu
+1|💧|מים|water|eau/au/oh/haut/o|agua|вода|물|مي/ماء/مية/ماي|みず/水|mizu
 2|🧃|מיץ|juice|jus|zumo/jugo|сок|주스/쥬스|عصير|ジュース|jūsu
 1|🍫|שוקולד|chocolate|chocolat|chocolate|шоколад|초콜릿/초콜렛|شوكولاتة/شوكولا|チョコ/チョコレート|choko
 1|🍪|עוגייה|cookie|biscuit|galleta/gayeta|печенье|쿠키/과자|بسكوتة/بسكوت/كوكيز|クッキー|kukkī
@@ -83,14 +83,14 @@
 1|⭐|כוכב|star|étoile|estrella/estreya|звезда|별|نجمة|ほし/星|hoshi
 1|🌳|עץ|tree/three|arbre|árbol|дерево|나무|شجرة|き/木/樹|ki
 1|🌸|פרח|flower/flour|fleur|flor|цветок|꽃|وردة/زهرة|はな/花/鼻|hana
-2|🌈|קשת בענן|rainbow|arc-en-ciel|arcoíris|радуга|무지개|قوس قزح|にじ/虹/二時|niji
+2|🌈|קשת בענן|rainbow|arc-en-ciel|arcoíris|радуга|무지개|قوس قزح|にじ/虹/二時/2時|niji
 2|☁️|ענן|cloud|nuage|nube|облако/туча|구름|غيمة|くも/雲/蜘蛛|kumo
 1|🌧️|גשם|rain|pluie|lluvia/yuvia|дождь|비|مطر/شتا|あめ/雨/飴|ame
 2|❄️|שלג|snow|neige|nieve|снег|눈|ثلج|ゆき/雪|yuki
 2|🔥|אש|fire|feu|fuego|огонь|불|نار|ひ/火/日|hi
-2|🌊|ים|sea/see/c|mer/mère|mar|море|바다|بحر|うみ/海|umi
+2|🌊|ים|sea/see/c|mer/mère/maire|mar|море|바다|بحر|うみ/海|umi
 2|⛰️|הר|mountain|montagne|montaña|гора|산|جبل|やま/山|yama
-2|🍃|עלה|leaf|feuille|hoja|лист|잎|ورقة|はっぱ/葉っぱ/葉|happa`,
+2|🍃|עלה|leaf/leave/leaves|feuille|hoja|лист|잎|ورقة|はっぱ/葉っぱ/葉|happa`,
     home: `
 1|🏠|בית|house/home|maison|casa|дом|집|بيت|いえ/家/おうち|ie
 1|📖|ספר|book|livre|libro|книга|책|كتاب|ほん/本|hon
@@ -114,7 +114,7 @@
     transport: `
 1|🚗|מכונית|car|voiture|coche/carro|машина|자동차/차|سيارة|くるま/車|kuruma
 1|🚌|אוטובוס|bus|bus|autobús|автобус|버스|باص|バス|basu
-1|✈️|מטוס|airplane/plane|avion|avión|самолёт|비행기|طيارة/طائرة|ひこうき/飛行機|hikōki
+1|✈️|מטוס|airplane/plane/plain|avion|avión|самолёт|비행기|طيارة/طائرة|ひこうき/飛行機|hikōki
 1|🚲|אופניים|bicycle/bike|vélo|bicicleta/bici|велосипед|자전거|بسكليت/دراجة|じてんしゃ/自転車|jitensha
 1|🚂|רכבת|train|train|tren|поезд|기차|قطار|でんしゃ/電車|densha
 2|⛵|סירה|boat|bateau|barco|лодка|보트/배|قارب/شختورة|ふね/船/舟|fune
@@ -130,7 +130,7 @@
 1|👂|אוזן|ear|oreille|oreja|ухо|귀|أذن/دان|みみ/耳/お耳|mimi
 1|✋|יד|hand|main|mano|рука|손|إيد/يد/ايد|て/手/お手|te
 1|🦶|כף רגל|foot|pied|pie|нога/стопа|발|إجر/قدم/اجر|あし/足/脚|ashi
-2|🦷|שן|tooth|dent|diente|зуб|이빨/이/치아|سن|は/歯/葉|ha
+2|🦷|שן|tooth|dent/dans|diente|зуб|이빨/이/치아|سن|は/歯/葉|ha
 2|👅|לשון|tongue|langue|lengua|язык|혀|لسان|した/舌/下|shita
 2|💪|זרוע|arm|bras|brazo|мышцы/рука|팔|ذراع|うで/腕|ude
 1|❤️|לב|heart|cœur/coeur|corazón|сердце|하트/심장|قلب|ハート/心|hāto`,
