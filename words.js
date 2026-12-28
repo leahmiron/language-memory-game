@@ -3,6 +3,7 @@
 // level: 1 = first words, 2 = medium, 3 = harder.
 // In a language field, the first form is shown and read aloud. Forms after "/" are
 // also accepted from the microphone (synonyms, same-sounding spellings, kanji).
+// A new word, or a new first form, needs its recordings: tools/record.py.
 // Arabic: vowel marks where a voice would otherwise read a different word, such as
 // مَعلَقة (spoon). They are ignored when listening.
 (function (root) {

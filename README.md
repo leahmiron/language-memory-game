@@ -9,7 +9,7 @@ Plain HTML and JavaScript, with no build step. Open `index.html` through a web s
 | `words.js` | The 150 words. Add a word by adding a line; the format is at the top of the file. |
 | `match.js` | Decides whether what the microphone heard counts as the word. Japanese and Korean are compared by sound. |
 | `ja-readings.js` | How common Japanese words with kanji are read. Made by `tools/ja-readings.py`; a new word in `words.js` does not need it. |
-| `speech.js` | Reading aloud and listening, never both at once. It also picks the voice: a good voice of the device, then our recordings, then the Android voices of a Chromebook, which may start very late or not at all. A voice that stays silent gives its turn to the next one. |
+| `speech.js` | Reading aloud and listening, never both at once. It plays the recording of the word. A voice of the device speaks only when the recording cannot be loaded: the voices of a Chromebook may start many seconds late, even after they were cancelled, and then two voices are heard. |
 | `voice/` | A recording of every word in every language, `voice/<language>/<word>.mp3`. Record a new word with `tools/record.py`. |
 | `game.js`, `style.css`, `index.html` | The screens. |
 | `flags/` | One picture per language, because Windows shows flag emoji as letters. |
