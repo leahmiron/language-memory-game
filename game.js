@@ -75,14 +75,18 @@
     });
   }
   function voiceNote() {
-    $("voiceNote").textContent = Speech.voiceFor(saved.lang) ? "" :
+    $("voiceNote").textContent = Speech.voicesFor(saved.lang).length ? "" :
       "⚠️ לא נמצא במכשיר הזה קול ב" + LANGS[saved.lang].he + ", ולכן המילים לא יושמעו.";
     $("optRomajiRow").hidden = saved.lang !== "ja";
   }
   picker($("players"), PLAYERS.map(function (p, i) { return { icon: p, value: i, title: "שחקן " + (i + 1) }; }), "player");
   picker($("langs"), Object.keys(LANGS).map(function (k) { return { icon: flag(k), label: LANGS[k].name, value: k, title: LANGS[k].he }; }), "lang", function () {
     voiceNote();
-    Speech.say(text(WORDS[0]), saved.lang);
+    var lang = saved.lang;
+    Speech.say(text(WORDS[0]), lang).then(function (r) {
+      if (r.result === "silent" && r.voice && lang === saved.lang)
+        $("voiceNote").textContent = "⚠️ הקול ב" + LANGS[lang].he + " לא התחיל לדבר. אפשר לבדוק למטה ב-🔧 בדיקת קול ומיקרופון.";
+    });
   });
   picker($("levels"), Object.keys(LEVELS).map(function (k) { return { icon: LEVELS[k].stars, label: LEVELS[k].he, value: +k }; }), "level");
   picker($("topics"), Object.keys(TOPICS).map(function (k) { return { icon: TOPICS[k][0], label: TOPICS[k][1], value: k }; }), "topic");
@@ -298,7 +302,7 @@
         var s = ++step;
         $("ovTry").hidden = true;
         mic("speaking", msg || "מקשיבים...");
-        await Speech.say(text(w), saved.lang, twice);
+        await Speech.say(text(w), saved.lang, { twice: twice });
         if (alive() && s === step) micOk ? listen() : byHand("אומרים ולוחצים ✅");
       }
       $("ovAgain").onclick = function () { repeat(); };
@@ -346,16 +350,57 @@
   $("albumBack").onclick = $("checkBack").onclick = function () { Speech.stop(); show("setup"); };
 
   // ---- Voice and microphone check ----
+  // Android voices have a long name, in the language of the device. Only its last word tells them apart.
+  function voiceName(n) { return /^Android /.test(n) ? "Android " + n.split(" ").pop() : n; }
+
+  // How many voices of each kind a language has: "Chrome OS 1, Android 9".
+  function voiceCount(lang) {
+    var kinds = {};
+    Speech.voicesFor(lang).forEach(function (v) {
+      var kind = (/^(Chrome OS|Android|eSpeak|Google|Microsoft)/i.exec(v.name) || ["אחר"])[0];
+      kinds[kind] = (kinds[kind] || 0) + 1;
+    });
+    return Object.keys(kinds).map(function (k) { return k + " " + kinds[k]; }).join(", ");
+  }
+
+  // Three notes that need no voice. If they are not heard either, the sound of the device is off.
+  $("beep").onclick = function () {
+    var Audio = window.AudioContext || window.webkitAudioContext, a = new Audio();
+    [523, 659, 784].forEach(function (f, i) {
+      var o = a.createOscillator(), g = a.createGain(), t = a.currentTime + 0.05 + i * 0.25;
+      o.frequency.value = f;
+      g.gain.setValueAtTime(0.3, t);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.24);
+      o.connect(g); g.connect(a.destination);
+      o.start(t); o.stop(t + 0.25);
+    });
+  };
+
+  var hearing = []; // plays the word of each row
+  $("hearAll").onclick = async function () {
+    for (var i = 0; i < hearing.length; i++) if (await hearing[i]() === "stopped") return;
+  };
+
   $("openCheck").onclick = function () {
     var list = $("checkList");
     list.textContent = "";
-    Object.keys(LANGS).forEach(function (k) {
-      var w = WORDS[Math.floor(Math.random() * 10)], row = el("div", "checkRow"), out = el("span", "out");
-      var v = Speech.voiceFor(k);
+    hearing = Object.keys(LANGS).map(function (k) {
+      var w = WORDS[Math.floor(Math.random() * 10)], row = el("div", "checkRow"), out = el("div", "out"), count = voiceCount(k);
       row.appendChild(el("span", "name")).append(flag(k), " " + LANGS[k].he);
       var play = el("button", "small", "🔊 " + w.emoji + " \u2066" + w.forms[k][0] + (k === "ja" ? " (" + w.romaji + ")" : "") + "\u2069"), talk = el("button", "small", "🎤");
       talk.setAttribute("aria-label", "בדיקת מיקרופון ב" + LANGS[k].he);
-      play.onclick = function () { Speech.say(w.forms[k][0], k); };
+      async function hear() {
+        var tried = [];
+        var r = await Speech.say(w.forms[k][0], k, { thorough: true, onVoice: function (n) {
+          tried.push(voiceName(n));
+          out.textContent = "⏳ " + voiceName(n);
+        } });
+        if (r.result === "ok") out.textContent = "🔊 " + voiceName(r.voice) + ", אחרי " + (r.ms / 1000).toFixed(1) + " שניות";
+        else if (r.result === "silent") out.textContent = tried.length ? "❌ אף קול לא התחיל לדבר: " + tried.join(", ") : "❌ אין קול בשפה הזאת";
+        else out.textContent = "";
+        return r.result;
+      }
+      play.onclick = hear;
       talk.onclick = async function () {
         if (!await Speech.askForMic()) { out.textContent = Speech.canListen ? "❌ אין גישה למיקרופון" : "❌ אין זיהוי דיבור בדפדפן הזה"; return; }
         var res = await Speech.listen({
@@ -367,9 +412,11 @@
         else if (res.heard) out.textContent = (res.result === "ok" ? "✅ " : "🙂 ") + heard(res.heard, k);
         else out.textContent = { silence: "לא נשמע כלום", unclear: "👂 נשמע קול, אבל לא זוהתה מילה. לנסות שוב, ואפשר לומר אותה פעמיים", denied: "❌ אין גישה למיקרופון", unsupported: "❌ השפה לא נתמכת", offline: "❌ אין אינטרנט", broken: "❌ המיקרופון לא מגיב" }[res.result];
       };
-      out.textContent = v ? "קול: " + v.name : "❌ אין קול בשפה הזאת";
-      row.appendChild(play); row.appendChild(talk); row.appendChild(out);
+      var side = el("div", "side");
+      side.append(out, el("div", "voices", count ? "קולות: " + count : "❌ אין קול בשפה הזאת"));
+      row.append(play, talk, side);
       list.appendChild(row);
+      return hear;
     });
     show("check");
   };

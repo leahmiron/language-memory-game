@@ -16,57 +16,124 @@
   };
   var sttPick = {}; // which entry of `stt` works, per language
 
-  function voiceFor(lang) {
-    if (!root.speechSynthesis) return null;
-    var all = root.speechSynthesis.getVoices(), want = LANGS[lang].tts, best = null, score = -1;
-    all.forEach(function (v) {
-      var code = v.lang.replace("_", "-");
-      if (code.slice(0, 2).toLowerCase() !== lang) return;
-      var at = want.indexOf(code);
-      var s = (at < 0 ? 0 : 10 - at) + (/natural|google/i.test(v.name) ? 3 : 0);
-      if (s > score) { score = s; best = v; }
-    });
-    return best;
+  // ---- Speaking ----
+  // A Chromebook has up to four sets of voices for a language. The Android ones can take up to
+  // a minute to start, or never start, so they come after the better sets. A voice that stays
+  // silent gives its turn to the next one.
+  var spoke = {};  // the voice that last spoke, per language
+  var silent = {}; // how often a voice did not start, and how often its set did not, per language
+  var mute = {};   // languages in which no voice started the last time
+
+  // The set a voice belongs to. Higher is better.
+  function voiceSet(v) {
+    if (/espeak/i.test(v.name)) return 0;
+    if (/^Android /.test(v.name)) return v.localService === false ? 1 : 2;
+    return /natural|google/i.test(v.name) ? 4 : 3;
   }
 
-  var speaking = null; // finishes the current speech early
+  // The voices of a language, best first.
+  function voicesFor(lang) {
+    if (!root.speechSynthesis) return [];
+    var want = LANGS[lang].tts;
+    function score(v) {
+      var set = voiceSet(v), at = want.indexOf(v.lang.replace("_", "-"));
+      // eSpeak sounds bad, so every other set gets two chances before it.
+      var chances = (silent[lang + set] || 0) + (set ? 0 : 1);
+      return (v.name === spoke[lang] ? 1e6 : 0) - 1000 * chances + 100 * set - 20 * (silent[v.name] || 0) + (at < 0 ? 0 : 10 - at);
+    }
+    return root.speechSynthesis.getVoices().filter(function (v) {
+      return v.lang.split(/[-_]/)[0].toLowerCase() === lang;
+    }).sort(function (a, b) { return score(b) - score(a); });
+  }
+
+  var speaking = null; // the word being read now
   function stopSpeaking() {
-    if (speaking) speaking();
+    if (speaking) speaking.finish("stopped");
     if (root.speechSynthesis) root.speechSynthesis.cancel();
   }
 
-  // Resolves when the word has finished playing, or soon after if the browser
-  // never reports the end.
-  function say(text, lang, twice) {
+  // Reads a word aloud. Resolves when it is over with { result, voice, ms }: result is ok,
+  // silent (no voice started) or stopped, and ms is how long the voice took to start.
+  // opts: twice, thorough (try more voices), onVoice(name) before each try.
+  function say(text, lang, opts) {
+    opts = opts || {};
     // Alone, は (tooth) may be read as the particle "wa".
     if (text === "は") text = "歯";
-    if (twice) text += ", " + text;
+    if (opts.twice) text += ", " + text;
+    // Pressing again must not send a voice that is about to start back to the beginning.
+    if (speaking && speaking.waiting && speaking.key === lang + text) return speaking.promise;
     stopListening();
     stopSpeaking();
-    return new Promise(function (resolve) {
-      var voice = voiceFor(lang), timer;
-      var done = function () {
-        if (speaking !== done) return;
+    var me = speaking = { key: lang + text, waiting: true };
+    me.promise = new Promise(function (resolve) {
+      var tried = {}, tries = 0, voice = null, asked = 0, ms = 0, timer;
+      var most = opts.thorough ? 4 : mute[lang] ? 1 : 2;
+
+      me.finish = function (result) {
+        if (speaking !== me) return;
+        if (result === "stopped" && me.waiting && asked && Date.now() - asked > 1500) failed();
         speaking = null;
         clearTimeout(timer);
-        resolve();
+        resolve({ result: result, voice: voice ? voice.name : "", ms: ms });
       };
-      speaking = done;
-      if (!voice) { timer = setTimeout(done, 300); return; }
-      var u = new SpeechSynthesisUtterance(text);
-      u.voice = voice;
-      u.lang = voice.lang;
-      u.rate = 0.85;
-      u.onstart = function () {
+      function failed() {
+        [voice.name, lang + voiceSet(voice)].forEach(function (k) { silent[k] = (silent[k] || 0) + 1; });
+        if (spoke[lang] === voice.name) delete spoke[lang];
+      }
+      function started() {
+        me.waiting = false;
+        ms = Date.now() - asked;
+        spoke[lang] = voice.name;
+        silent[voice.name] = silent[lang + voiceSet(voice)] = 0;
+        mute[lang] = false;
+      }
+      function skip() {
+        failed();
+        next();
+      }
+      function next() {
         clearTimeout(timer);
-        timer = setTimeout(done, 1500 + text.length * 250);
-      };
-      u.onend = u.onerror = done;
-      root._utterance = u; // Chrome drops the end event if this is garbage collected
-      timer = setTimeout(done, 4000);
-      // Chrome sometimes swallows a word spoken in the same tick as cancel().
-      setTimeout(function () { if (speaking === done) root.speechSynthesis.speak(u); }, 60);
+        var fresh = voicesFor(lang).filter(function (v) { return !tried[v.name]; })[0];
+        if (!fresh || tries === most) {
+          mute[lang] = true;
+          timer = setTimeout(function () { me.finish("silent"); }, tries ? 0 : 300);
+          return;
+        }
+        if (tries) root.speechSynthesis.cancel();
+        voice = fresh;
+        tried[voice.name] = true;
+        asked = 0;
+        if (opts.onVoice) opts.onVoice(voice.name);
+        var u = new SpeechSynthesisUtterance(text);
+        var mine = function () { return speaking === me && root._utterance === u; };
+        root._utterance = u; // Chrome drops the end event if this is garbage collected
+        u.voice = voice;
+        u.lang = voice.lang;
+        u.rate = 0.85;
+        u.onstart = function () {
+          if (!mine()) return;
+          started();
+          clearTimeout(timer);
+          timer = setTimeout(function () { me.finish("ok"); }, 1500 + text.length * 250);
+        };
+        u.onend = function () {
+          if (!mine()) return;
+          if (Date.now() - asked < 150) { skip(); return; } // no word is that short
+          if (me.waiting) started();
+          me.finish("ok");
+        };
+        u.onerror = function () {
+          if (mine()) { if (me.waiting) skip(); else me.finish("ok"); }
+        };
+        timer = setTimeout(skip, tries++ || mute[lang] ? 2500 : 4000);
+        // Chrome sometimes swallows a word spoken in the same tick as cancel().
+        setTimeout(function () {
+          if (mine()) { asked = Date.now(); root.speechSynthesis.speak(u); }
+        }, 60);
+      }
+      next();
     });
+    return me.promise;
   }
 
   var session = null;
@@ -81,6 +148,7 @@
   // comes back. It is for short words, and for any word after an end without an answer.
   function listen(opts) {
     stopListening();
+    stopSpeaking(); // a voice that starts late must not answer for the child
     if (!SR) return Promise.resolve({ result: "unsupported" });
     return new Promise(function (resolve) {
       var me = { over: false }, rec = null, watchdog, early, noWord, failures = 0, blanks = opts.patient ? 1 : 0;
@@ -195,7 +263,7 @@
   }
 
   root.Speech = {
-    LANGS: LANGS, say: say, listen: listen, askForMic: askForMic, voiceFor: voiceFor,
+    LANGS: LANGS, say: say, listen: listen, askForMic: askForMic, voicesFor: voicesFor,
     stop: function () { stopListening(); stopSpeaking(); }, canListen: !!SR
   };
 })(window);

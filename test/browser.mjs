@@ -13,13 +13,19 @@ function fake() {
   window.ANSWERS = []; // what the "child" says each time the microphone opens
   let talking = false, live = null;
   const voices = ["en-US", "ja-JP", "ar", "fr-FR", "ko-KR"].map((lang) => ({ lang, name: "Google " + lang }));
+  // A test can set VOICES to its own list. A voice with `late` starts after that many ms, or never.
   const synth = {
-    getVoices: () => voices, addEventListener() {},
+    getVoices: () => window.VOICES || voices, addEventListener() {},
     cancel() { if (synth.t) { clearTimeout(synth.t); synth.t = 0; talking = false; } },
     speak(u) {
-      if (live) log.push("OVERLAP: spoke while listening");
-      talking = true; log.push("say " + u.text); u.onstart && u.onstart();
-      synth.t = setTimeout(() => { synth.t = 0; talking = false; u.onend && u.onend(); }, 500);
+      if (window.VOICES) log.push("try " + u.voice.name);
+      if (u.voice.late === "error") { setTimeout(() => u.onerror({ error: "synthesis-failed" }), 5); return; }
+      if (u.voice.late === "never") return;
+      synth.t = setTimeout(() => {
+        if (live) log.push("OVERLAP: spoke while listening");
+        talking = true; log.push("say " + u.text); u.onstart && u.onstart();
+        synth.t = setTimeout(() => { synth.t = 0; talking = false; u.onend && u.onend(); }, 500);
+      }, u.voice.late || 0);
     }
   };
   Object.defineProperty(window, "speechSynthesis", { value: synth });
@@ -139,6 +145,41 @@ const tests = {
     const s = await page.evaluate(() => Object.values(JSON.parse(localStorage["memory-game-2"]).words["0:ko"])[0]);
     assert.deepEqual(s, { seen: 1, ok: 0, hard: 0 });
   },
+  async "a Chromebook: a silent voice gives its turn to one that speaks"() {
+    const page = await open(chromebook, { lang: "en", level: 1 });
+    const android = (code, late, kind = "local") => ({ lang: code.slice(0, 2) + "-" + code.slice(3, 5).toUpperCase(), name: `Android שירותי Google לזיהוי דיבור והמרת טקסט לדיבור ${code}-${kind}`, localService: kind === "local", late });
+    await page.evaluate((v) => { window.VOICES = v; }, [
+      android("en-us-x-iol", "never"), { lang: "en-US", name: "Chrome OS US English 8" }, { lang: "en-US", name: "eSpeak English" },
+      android("fr-fr-x-frd", "never"), android("fr-fr-x-fra", 0, "network"), { lang: "fr-FR", name: "Chrome OS français 1", late: "never" }, { lang: "fr-FR", name: "eSpeak French" },
+      android("ru-ru-x-ruf", "error"), android("ru-ru-x-rud", "never", "network"), { lang: "ru-RU", name: "eSpeak Russian" }
+    ]);
+    const tries = () => page.evaluate(() => LOG.splice(0).filter((x) => x.startsWith("try")).map((x) => x.slice(4).replace(/ שירותי .* לדיבור/, "")));
+    // The voice of ChromeOS comes before the Android one, so nobody waits.
+    await page.locator("#langs button").nth(0).click(); await page.waitForFunction(() => LOG.includes("say dog"), null, { timeout: 1000 });
+    assert.deepEqual(await tries(), ["Chrome OS US English 8"]);
+    // The check screen goes on to the voice that works, and the next word uses it at once.
+    await page.click("#openCheck"); await page.locator(".checkRow button").nth(2).click();
+    await page.waitForFunction(() => document.querySelectorAll(".checkRow .out")[1].textContent.startsWith("🔊 Android fr-fr-x-fra-network"), null, { timeout: 9000 });
+    assert.deepEqual(await tries(), ["Chrome OS français 1", "Android fr-fr-x-frd-local", "Android fr-fr-x-fra-network"]);
+    await page.locator(".checkRow button").nth(2).click(); await page.waitForFunction(() => LOG.some((x) => x.startsWith("say")), null, { timeout: 1000 });
+    assert.deepEqual(await tries(), ["Android fr-fr-x-fra-network"]);
+    // An error moves on at once. eSpeak is the last resort.
+    await page.locator(".checkRow button").nth(6).click(); await page.waitForFunction(() => LOG.some((x) => x.startsWith("say")), null, { timeout: 5000 });
+    assert.deepEqual(await tries(), ["Android ru-ru-x-ruf-local", "Android ru-ru-x-rud-network", "eSpeak Russian"]);
+    await shot(page, "check-chromebook");
+  },
+  async "no voice starts: the game says so, and goes on to the microphone"() {
+    const page = await open(chromebook, { lang: "en", level: 1 });
+    await page.evaluate(() => { window.VOICES = ["a", "b", "c"].map((x) => ({ lang: "ru-RU", name: "Android " + x, localService: true, late: x === "a" ? 7000 : "never" })); });
+    await page.locator("#langs button").nth(3).click();
+    // Impatient presses on the same language must not send the voice back to the beginning.
+    for (let i = 0; i < 4; i++) { await page.waitForTimeout(700); await page.locator("#langs button").nth(3).click(); }
+    await page.waitForFunction(() => /לא התחיל לדבר/.test(document.querySelector("#voiceNote").textContent), null, { timeout: 5000 });
+    assert.deepEqual(await page.evaluate(() => LOG.filter((x) => x.startsWith("try"))), ["try Android a", "try Android b"]);
+    await shot(page, "silent"); await page.click("#start");
+    const e = (await cards(page))[0]; await page.evaluate((a) => ANSWERS.push(a), await form(page, e, "ru"));
+    await openPair(page); await page.waitForSelector(".card.m", { timeout: 9000 }); await noOverlap(page);
+  },
   async "no microphone permission: answer by hand"() {
     const page = await open(chromebook, { lang: "fr", level: 2 });
     await page.evaluate(() => { window.DENY = true; }); await page.click("#start");
@@ -156,7 +197,9 @@ const tests = {
       assert.ok(await page.evaluate(() => document.documentElement.scrollHeight <= innerHeight + 1), `scrolls: level ${l} topic ${t}`);
       await page.click("#back");
     }
-    await page.click("#openCheck"); await page.waitForFunction(() => [...document.images].every((i) => i.complete && i.naturalWidth > 0)); await shot(page, "check");
+    await page.click("#openCheck"); await page.waitForFunction(() => [...document.images].every((i) => i.complete && i.naturalWidth > 0));
+    await page.click("#beep"); await page.click("#hearAll");
+    await page.waitForFunction(() => [...document.querySelectorAll(".checkRow .out")].every((x) => /^(🔊|❌)/.test(x.textContent))); await shot(page, "check");
     assert.deepEqual([await page.locator("#langs img").count(), await page.locator("#checkList img").count()], [6, 6]);
     assert.doesNotMatch(await page.textContent("body"), /[\u{1F1E6}-\u{1F1FF}]/u, "a flag emoji, which Windows shows as letters");
     const phone = await open({ width: 390, height: 760 }, { lang: "ru", level: 2 });
