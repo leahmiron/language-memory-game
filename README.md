@@ -20,4 +20,6 @@ Tests: `node --test test/*.test.mjs` for the words and matching, `node test/brow
 
 The recordings are computer voices, not people. Most are the voice F3 of [Supertonic 3](https://huggingface.co/Supertone/supertonic-3) (OpenRAIL-M). Some Arabic, French and Japanese words, where it was not clear, are an invented voice of [OmniVoice](https://huggingface.co/k2-fsa/OmniVoice) (CC BY-NC 4.0, so not for commercial use). They were checked with two kinds of speech recognition, one that writes words and one that writes sounds, but not by native speakers. The first is not enough: it writes "lait" also when the voice says the t.
 
+The speakers of a Chromebook are weak, so `tools/record.py` makes every word equally loud, about as loud as it can be without distortion.
+
 Progress is saved only in the browser on the child's device. Chrome sends the speech to Google to recognise it.

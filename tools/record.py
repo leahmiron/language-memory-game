@@ -19,7 +19,6 @@ import sys
 from pathlib import Path
 
 import numpy as np
-from supertonic import TTS
 
 ROOT = Path(__file__).resolve().parent.parent
 LANGS = ["en", "fr", "es", "ru", "ko", "ar", "ja"]
@@ -44,18 +43,60 @@ def written(word, lang):
     return forms[0]
 
 
-def finish(sound, rate):
-    """Cuts the silence around the word and evens the loudness."""
+LOUD = -12  # dB, the loudness of every word
+PEAK = 0.8  # the strongest moment. 1 is the most a file can hold, and mp3 adds a little
+
+
+def strength(sound, rate):
+    """The power of each hundredth of a second."""
     step = rate // 100
-    power = np.array([np.mean(sound[i:i + step] ** 2) for i in range(0, len(sound) - step, step)])
-    loud = np.where(np.sqrt(power) > max(np.sqrt(power.max()) * 0.02, 1e-3))[0]
-    sound = sound[max(0, (loud[0] - 4) * step):(loud[-1] + 12) * step]
-    sound = sound * 0.11 / np.sqrt(np.mean(power[power > power.max() * 0.05]))
-    sound = sound * min(1, 0.89 / np.abs(sound).max())
-    return np.concatenate([np.zeros(int(rate * 0.08)), sound, np.zeros(int(rate * 0.1))])
+    return np.array([np.mean(sound[i:i + step] ** 2) for i in range(0, len(sound) - step, step)])
+
+
+def loudness(sound, rate):
+    """How loud the word sounds, in dB. The ear hears high sounds better (close to ITU-R BS.1770)."""
+    size = 2 * len(sound)
+    freq = np.maximum(np.fft.rfftfreq(size, 1 / rate), 1)
+    ear = (1 + 0.585 / (1 + (1500 / freq) ** 2)) / np.sqrt(1 + (38 / freq) ** 4)
+    heard = np.fft.irfft(np.fft.rfft(sound, size) * ear, size)[:len(sound)]
+    power = np.convolve(strength(heard, rate), np.ones(5) / 5, "valid")
+    return 10 * np.log10(np.mean(power[power > power.max() * 0.1])) - 0.69
+
+
+def limited(sound, rate):
+    """Turns down only the moments that are over PEAK, slowly enough not to distort the voice."""
+    reach = rate * 6 // 1000
+    gain = np.pad(np.minimum(1, PEAK / np.maximum(np.abs(sound), 1e-9)), 2 * reach, constant_values=1)
+    lowest = np.lib.stride_tricks.sliding_window_view(gain, 2 * reach + 1).min(axis=1)
+    bell = np.hanning(2 * reach + 3)[1:-1]
+    return sound * np.convolve(lowest, bell / bell.sum(), "valid")
+
+
+def finish(sound, rate):
+    """Cuts the silence around the word, and makes it loud: the speakers of a Chromebook are weak.
+
+    Do not make the voice clearer by changing its low and high sounds: a t then sounds almost like a d.
+    """
+    step, power = rate // 100, strength(sound, rate)
+    heard = np.where(np.sqrt(power) > max(np.sqrt(power.max()) * 0.02, 1e-3))[0]
+    sound = sound[max(0, (heard[0] - 4) * step):(heard[-1] + 12) * step]
+    most = 4 * PEAK / np.abs(sound).max()  # more than this and the voice would sound squeezed
+    gain = 1
+    for _ in range(5):
+        gain = min(most, gain * 10 ** ((LOUD - loudness(limited(gain * sound, rate), rate)) / 20))
+    return np.concatenate([np.zeros(int(rate * 0.08)), limited(gain * sound, rate), np.zeros(int(rate * 0.1))])
+
+
+def save(sound, rate, file):
+    file.parent.mkdir(parents=True, exist_ok=True)
+    subprocess.run(
+        ["ffmpeg", "-v", "error", "-y", "-f", "f32le", "-ar", str(rate), "-ac", "1", "-i", "-", "-b:a", "96k", str(file)],
+        input=finish(sound, rate).astype("float32").tobytes(), check=True)
 
 
 def main():
+    from supertonic import TTS
+
     only = sys.argv[1] if len(sys.argv) > 1 else None
     take = int(sys.argv[2]) if len(sys.argv) > 2 else 0
     tts = TTS()
@@ -68,11 +109,9 @@ def main():
                 continue
             np.random.seed(take)
             sound, _ = tts.synthesize(written(word, lang), voice_style=voice, lang=lang, speed=0.9)
-            file.parent.mkdir(parents=True, exist_ok=True)
-            subprocess.run(
-                ["ffmpeg", "-v", "error", "-y", "-f", "f32le", "-ar", str(tts.sample_rate), "-ac", "1", "-i", "-", "-b:a", "64k", str(file)],
-                input=finish(sound[0], tts.sample_rate).astype("float32").tobytes(), check=True)
+            save(sound[0], tts.sample_rate, file)
             print(name)
 
 
-main()
+if __name__ == "__main__":
+    main()
